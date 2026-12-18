@@ -382,14 +382,17 @@
       <!-- TAB 1: ESCANEAR QR DE ACCESO -->
       <div id="tab-scan" class="stack">
         <div class="card stack">
-          <div>
-            <h3>Validar acceso</h3>
-            <p class="subtitle">Apunta la cámara al QR dinámico del funcionario.</p>
+          <div class="flex-between">
+            <div>
+              <h3>Validar acceso</h3>
+              <p class="subtitle">Presiona el botón para abrir la cámara y leer el QR.</p>
+            </div>
+            <button id="btn-toggle-scan-cam" type="button" class="btn-sky btn-sm" style="height: 40px; white-space: nowrap;">Escanear QR</button>
           </div>
 
-          <div class="card-inner text-center stack-sm">
+          <div id="camera-wrap" class="hidden card-inner text-center stack-sm">
             <video id="camera-video" playsinline muted></video>
-            <p id="camera-status" class="subtitle">Iniciando cámara...</p>
+            <p id="camera-status" class="subtitle">Apunta al QR dinámico...</p>
           </div>
         </div>
 
@@ -665,7 +668,6 @@
 
         if (isScan) {
           stopRegCamera();
-          startAccessCamera();
         } else {
           stopAccessCamera();
         }
@@ -712,20 +714,31 @@
         }
       }
 
-      // Cámara de escaneo de acceso
-      async function startAccessCamera() {
+      // Cámara de escaneo de acceso bajo demanda (igual que en Registrar / Cambiar)
+      async function toggleScanCamera() {
+        const wrap = document.getElementById('camera-wrap');
+        const btn = document.getElementById('btn-toggle-scan-cam');
         const status = document.getElementById('camera-status');
-        if (state.accessStream) return;
+
+        if (state.accessStream) {
+          stopAccessCamera();
+          return;
+        }
+
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          status.textContent = 'Cámara no soportada en este dispositivo.';
+          showToast('Cámara no soportada en este dispositivo.', 'error');
           return;
         }
         if (!('BarcodeDetector' in window)) {
-          status.textContent = 'Tu navegador no soporta escaneo QR nativo (usa Chrome/Edge en Android).';
+          showToast('Tu navegador no soporta escaneo QR nativo (usa Chrome/Edge en Android).', 'error');
           return;
         }
+
+        wrap.classList.remove('hidden');
+        btn.textContent = 'Cerrar cámara';
+        status.textContent = 'Abriendo cámara...';
+
         try {
-          status.textContent = 'Abriendo cámara...';
           const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
           state.accessStream = stream;
           const video = document.getElementById('camera-video');
@@ -744,18 +757,13 @@
                 const rawVal = codes[0].rawValue;
                 stopAccessCamera();
                 await validateAccessQr(rawVal);
-                setTimeout(() => {
-                  if (state.user && String(state.user.rol).toLowerCase() === 'guardia' &&
-                      !document.getElementById('tab-scan').classList.contains('hidden')) {
-                    startAccessCamera();
-                  }
-                }, 1500);
               }
             } catch (e) {}
             finally { busy = false; }
           }, 450);
         } catch (err) {
-          status.textContent = 'Permiso de cámara denegado o no disponible.';
+          stopAccessCamera();
+          showToast('Permiso de cámara denegado o no disponible.', 'error');
         }
       }
 
@@ -767,6 +775,10 @@
         }
         const video = document.getElementById('camera-video');
         if (video) video.srcObject = null;
+        const wrap = document.getElementById('camera-wrap');
+        if (wrap) wrap.classList.add('hidden');
+        const btn = document.getElementById('btn-toggle-scan-cam');
+        if (btn) btn.textContent = 'Escanear QR';
       }
 
       // Cámara opcional para escanear el QR del Device ID (solo se abre al tocar el botón)
@@ -939,6 +951,7 @@
         });
         document.getElementById('tab-btn-scan').addEventListener('click', () => switchGuardiaTab('scan'));
         document.getElementById('tab-btn-device').addEventListener('click', () => switchGuardiaTab('device'));
+        document.getElementById('btn-toggle-scan-cam').addEventListener('click', toggleScanCamera);
         document.getElementById('btn-search-func').addEventListener('click', searchFuncionario);
         document.getElementById('btn-toggle-reg-cam').addEventListener('click', toggleRegCamera);
         document.getElementById('btn-save-device').addEventListener('click', saveDevice);
