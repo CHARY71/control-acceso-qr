@@ -933,6 +933,13 @@
         }
       }
 
+      // ==================== SERVICE WORKER (PWA / APK) ====================
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+
       // ==================== INICIALIZACIÓN ====================
       document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('login-device-id').textContent = getDeviceId();
