@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#020617" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>ControlAccesoQR</title>
+  <style>
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --card-inner: #020617;
+      --border: #1e293b;
+      --border-strong: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --emerald: #10b981;
+      --emerald-hover: #34d399;
+      --emerald-bg: rgba(16, 185, 129, 0.12);
+      --emerald-border: rgba(16, 185, 129, 0.35);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.12);
+      --amber-border: rgba(245, 158, 11, 0.35);
+      --rose: #f43f5e;
+      --rose-bg: rgba(244, 63, 94, 0.12);
+      --rose-border: rgba(244, 63, 94, 0.35);
+      --sky: #38bdf8;
+      --sky-bg: rgba(56, 189, 248, 0.12);
+      --sky-border: rgba(56, 189, 248, 0.35);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.45;
+    }
+
+    .hidden { display: none !important; }
+
+    #toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      width: calc(100% - 32px);
+      max-width: 400px;
+      padding: 12px 16px;
+      border-radius: 16px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.55);
+      word-break: break-word;
+    }
+    #toast.success { background: #022c22; border-color: var(--emerald-border); color: #a7f3d0; }
+    #toast.error { background: #4c0519; border-color: var(--rose-border); color: #fecdd3; }
+    #toast.info { background: #0f172a; border-color: var(--border-strong); color: #e2e8f0; }
+
+    .app-shell {
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 16px 32px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+    }
+
+    .card-inner {
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .flex-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .flex-row { display: flex; align-items: center; gap: 10px; }
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+
+    h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    h2 { font-size: 18px; font-weight: 700; }
+    h3 { font-size: 15px; font-weight: 700; }
+    .subtitle { font-size: 12px; color: var(--muted); }
+    .label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .badge-emerald { background: var(--emerald-bg); color: #34d399; border-color: var(--emerald-border); }
+    .badge-sky { background: var(--sky-bg); color: #7dd3fc; border-color: var(--sky-border); }
+    .badge-amber { background: var(--amber-bg); color: #fcd34d; border-color: var(--amber-border); }
+    .dot { width: 7px; height: 7px; border-radius: 999px; background: currentColor; display: inline-block; }
+
+    .logo-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: var(--emerald-bg);
+      border: 1px solid var(--emerald-border);
+      color: var(--emerald);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    input {
+      width: 100%;
+      background: var(--card-inner);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 12px 14px;
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input:focus {
+      border-color: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    }
+    input.uppercase { text-transform: uppercase; }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: 14px;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 12px 16px;
+      transition: opacity 0.15s, transform 0.08s, background-color 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    button:active { transform: scale(0.985); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--emerald);
+      color: #022c22;
+      box-shadow: 0 10px 24px rgba(16, 185, 129, 0.22);
+    }
+    .btn-primary:hover { background: var(--emerald-hover); }
+
+    .btn-secondary {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid var(--border-strong);
+    }
+    .btn-secondary:hover { background: #334155; }
+
+    .btn-sky { background: var(--sky); color: #082f49; }
+    .btn-sm { padding: 8px 12px; font-size: 12px; border-radius: 10px; }
+
+    .alert {
+      border-radius: 16px;
+      padding: 12px 14px;
+      font-size: 12px;
+      border: 1px solid;
+      line-height: 1.45;
+    }
+    .alert-rose { background: var(--rose-bg); border-color: var(--rose-border); color: #fecdd3; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 6px;
+      border-radius: 18px;
+    }
+    .tab-btn {
+      padding: 10px;
+      font-size: 13px;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--muted);
+    }
+    .tab-btn.active {
+      background: var(--emerald-bg);
+      color: #34d399;
+      border: 1px solid var(--emerald-border);
+    }
+
+    .qr-box {
+      background: #ffffff;
+      border-radius: 22px;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 230px;
+    }
+    .qr-box img, .qr-box canvas, .qr-box svg { max-width: 100%; height: auto; display: block; }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, #2dd4bf);
+      width: 100%;
+      transition: width 1s linear;
+    }
+
+    .scan-result-card {
+      border-radius: 20px;
+      padding: 18px;
+      border: 2px solid;
+    }
+    .scan-ok { background: #022c22; border-color: var(--emerald); color: #ecfdf5; }
+    .scan-fail { background: #4c0519; border-color: var(--rose); color: #fff1f2; }
+
+    video {
+      width: 100%;
+      border-radius: 12px;
+      background: #000;
+      display: block;
+    }
+
+    .divider { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 16px; }
+    .text-center { text-align: center; }
+  </style>
+</head>
+<body>
+
+  <div id="toast" class="hidden"></div>
+
+  <main class="app-shell">
+
+    <!-- ==================== PANTALLA 1: LOGIN ==================== -->
+    <section id="view-login" class="stack" style="margin: auto 0;">
+      <div class="card stack">
+        <div class="flex-row">
+          <div class="logo-box" aria-hidden="true">
+            <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10m-5-5v10" />
+            </svg>
+          </div>
+          <div>
+            <h1>ControlAccesoQR</h1>
+            <p class="subtitle">Acceso dinámico vinculado al dispositivo</p>
+          </div>
+        </div>
+
+        <div id="login-error-box" class="alert alert-rose hidden"></div>
+
+        <form id="login-form" class="stack">
+          <div>
+            <label for="login-codigo" class="label">Código de usuario</label>
+            <input id="login-codigo" type="text" class="uppercase" autocomplete="off" placeholder="" required />
+          </div>
+          <button id="btn-login" type="submit" class="btn-primary">Ingresar &rarr;</button>
+        </form>
+
+        <div class="divider">
+          <p class="label" style="margin-bottom: 2px;">ID de este dispositivo</p>
+          <p id="login-device-id" class="mono" style="font-size: 13px; color: #e2e8f0; word-break: break-all;"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PANTALLA 2: FUNCIONARIO ==================== -->
+    <section id="view-funcionario" class="stack hidden">
+      <header class="flex-between">
+        <div>
+          <span class="badge badge-emerald"><span class="dot"></span> Funcionario</span>
+          <h2 id="func-nombre" style="margin-top: 6px;"></h2>
+          <p id="func-codigo" class="subtitle mono"></p>
+        </div>
+        <button id="btn-logout-func" type="button" class="btn-secondary btn-sm">Cerrar sesión</button>
+      </header>
+
+      <div id="func-loading" class="card text-center">
+        <p class="subtitle">Verificando autorización del equipo...</p>
+      </div>
+
+      <!-- Equipo no autorizado: solo muestra el QR del Device ID -->
+      <div id="func-blocked" class="card stack hidden" style="border-color: var(--amber-border);">
+        <div class="text-center stack-sm">
+          <h3 style="color: #fcd34d; font-size: 17px;">Equipo pendiente de autorización</h3>
+          <p class="subtitle">Muestra este código QR al guardia autorizado para vincular tu dispositivo.</p>
+        </div>
+
+        <div class="card-inner stack-sm text-center">
+          <p class="label" style="margin-bottom: 2px;">Device ID actual</p>
+          <p id="func-blocked-device" class="mono" style="font-size: 13px; color: #6ee7b7; word-break: break-all;"></p>
+          <div id="device-qr-container" style="margin-top: 10px; display: flex; justify-content: center;"></div>
+        </div>
+
+        <button id="btn-func-refresh" type="button" class="btn-secondary">Verificar nuevamente</button>
+      </div>
+
+      <!-- Equipo autorizado: QR dinámico cada 30s -->
+      <div id="func-active" class="card stack hidden" style="border-color: var(--emerald-border);">
+        <div class="flex-between">
+          <span class="badge badge-emerald"><span class="dot"></span> Equipo autorizado</span>
+          <span id="func-device-label" class="subtitle mono"></span>
+        </div>
+
+        <div class="qr-box">
+          <div id="qr-container" class="text-center"></div>
+        </div>
+
+        <div class="stack-sm">
+          <div class="flex-between" style="font-size: 12px;">
+            <span style="color: var(--muted);">Renovación automática</span>
+            <span id="qr-countdown" class="mono" style="color: #34d399; font-weight: 700;">30s</span>
+          </div>
+          <div class="progress-track">
+            <div id="qr-progress" class="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PANTALLA 3: GUARDIA ==================== -->
+    <section id="view-guardia" class="stack hidden">
+      <header class="flex-between">
+        <div>
+          <span class="badge badge-sky"><span class="dot"></span> Guardia</span>
+          <h2 id="guardia-nombre" style="margin-top: 6px;"></h2>
+          <p id="guardia-codigo" class="subtitle mono"></p>
+        </div>
+        <button id="btn-logout-guardia" type="button" class="btn-secondary btn-sm">Cerrar sesión</button>
+      </header>
+
+      <!-- Tabs (solo visible si puede_registrar === TRUE) -->
+      <div id="guardia-tabs" class="tabs hidden">
+        <button id="tab-btn-scan" type="button" class="tab-btn active">Escanear QR</button>
+        <button id="tab-btn-device" type="button" class="tab-btn">Registrar / Cambiar</button>
+      </div>
+
+      <!-- TAB 1: ESCANEAR QR DE ACCESO -->
+      <div id="tab-scan" class="stack">
+        <div class="card stack">
+          <div>
+            <h3>Validar acceso</h3>
+            <p class="subtitle">Apunta la cámara al QR dinámico del funcionario.</p>
+          </div>
+
+          <div class="card-inner text-center stack-sm">
+            <video id="camera-video" playsinline muted></video>
+            <p id="camera-status" class="subtitle">Iniciando cámara...</p>
+          </div>
+        </div>
+
+        <div id="scan-result" class="hidden"></div>
+      </div>
+
+      <!-- TAB 2: REGISTRAR / CAMBIAR (solo guardias con puede_registrar = TRUE) -->
+      <div id="tab-device" class="stack hidden">
+        <div class="card stack">
+          <div>
+            <h3>Registrar / Cambiar equipo</h3>
+            <p class="subtitle">Revoca el equipo anterior y activa el nuevo con tu PIN personal.</p>
+          </div>
+
+          <div class="stack-sm">
+            <label for="reg-codigo" class="label">Código del funcionario</label>
+            <div class="flex-row">
+              <input id="reg-codigo" type="text" class="uppercase" placeholder="" style="flex: 1;" />
+              <button id="btn-search-func" type="button" class="btn-sky btn-sm" style="height: 44px; padding: 0 16px;">Buscar</button>
+            </div>
+          </div>
+
+          <div id="reg-func-info" class="hidden card-inner stack-sm"></div>
+
+          <div class="stack-sm">
+            <label for="reg-device-id" class="label">Device ID</label>
+            <div class="flex-row">
+              <input id="reg-device-id" type="text" class="mono" placeholder="" style="flex: 1;" />
+              <button id="btn-toggle-reg-cam" type="button" class="btn-secondary btn-sm" style="height: 44px; white-space: nowrap;">Escanear QR</button>
+            </div>
+            <div id="reg-camera-wrap" class="hidden card-inner text-center stack-sm" style="margin-top: 4px;">
+              <video id="reg-camera-video" playsinline muted></video>
+              <p id="reg-camera-status" class="subtitle">Apunta al QR del dispositivo...</p>
+            </div>
+          </div>
+
+          <div>
+            <label for="reg-pin" class="label">PIN de autorización</label>
+            <input id="reg-pin" type="password" inputmode="numeric" placeholder="" />
+          </div>
+
+          <button id="btn-save-device" type="button" class="btn-primary">Autorizar y Guardar Equipo</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const API_URL = 'https://script.google.com/macros/s/AKfycbzcU4v6WBFOXPu2cT_6XS_UY9NzdX0cX2N4jg0FTbG1cWhwVCyhv4K6Rc3qgOqaBND8kQ/exec';
+      const STORAGE_KEY_DEVICE = 'caqr_device_id';
+
+      const state = {
+        user: null,
+        activeDevice: null,
+        targetFunc: null,
+        targetCurrentDevice: null,
+        qrTimer: null,
+        accessStream: null,
+        accessLoop: null,
+        regStream: null,
+        regLoop: null,
+      };
+
+      const memoryStore = {};
+      function safeGet(key) {
+        try { return window.localStorage.getItem(key); }
+        catch (e) { return memoryStore[key] || null; }
+      }
+      function safeSet(key, val) {
+        memoryStore[key] = String(val);
+        try { window.localStorage.setItem(key, String(val)); } catch (e) {}
+      }
+
+      function getDeviceId() {
+        let id = safeGet(STORAGE_KEY_DEVICE);
+        if (!id) {
+          const partA = Math.random().toString(36).substring(2, 6).toUpperCase();
+          const partB = Math.random().toString(36).substring(2, 6).toUpperCase();
+          id = 'DEV-' + partA + '-' + partB;
+          safeSet(STORAGE_KEY_DEVICE, id);
+        }
+        return id;
+      }
+
+      let toastTimer = null;
+      function showToast(msg, type) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.className = type || 'info';
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 4000);
+      }
+
+      // ==================== LLAMADAS A GOOGLE SHEETS (GAS) ====================
+      async function apiGet(params) {
+        const qs = new URLSearchParams(params).toString();
+        const res = await fetch(API_URL + '?' + qs);
+        if (!res.ok) throw new Error('Error de red (HTTP ' + res.status + ')');
+        return await res.json();
+      }
+
+      async function apiPost(payload) {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error('Error de red (HTTP ' + res.status + ')');
+        return await res.json();
+      }
+
+      // ==================== GENERACIÓN DE QR ====================
+      function renderQrImage(containerId, text, size) {
+        const box = document.getElementById(containerId);
+        if (!box) return;
+        const clean = String(text || '').trim();
+        if (!clean) { box.innerHTML = ''; return; }
+        const s = size || 200;
+        const url = 'https://api.qrserver.com/v1/create-qr-code/?size=' + s + 'x' + s + '&data=' + encodeURIComponent(clean);
+        box.innerHTML = '<img src="' + url + '" alt="Código QR" width="' + s + '" height="' + s + '" style="border-radius:10px;background:#fff;padding:6px;" />';
+      }
+
+      // ==================== NAVEGACIÓN ====================
+      function showView(view) {
+        ['login', 'funcionario', 'guardia'].forEach(v => {
+          document.getElementById('view-' + v).classList.toggle('hidden', v !== view);
+        });
+        if (view !== 'funcionario' && state.qrTimer) {
+          clearInterval(state.qrTimer);
+          state.qrTimer = null;
+        }
+        if (view !== 'guardia') {
+          stopAccessCamera();
+          stopRegCamera();
+        }
+      }
+
+      // ==================== LOGIN ====================
+      async function handleLogin(ev) {
+        ev.preventDefault();
+        const errBox = document.getElementById('login-error-box');
+        errBox.classList.add('hidden');
+
+        const codigo = document.getElementById('login-codigo').value.trim().toUpperCase();
+        if (!codigo) return;
+
+        const btn = document.getElementById('btn-login');
+        btn.disabled = true;
+        btn.textContent = 'Ingresando...';
+
+        try {
+          const data = await apiGet({ action: 'login', codigo: codigo });
+          if (!data.ok) {
+            errBox.textContent = data.error || 'No se pudo iniciar sesión.';
+            errBox.classList.remove('hidden');
+            return;
+          }
+          state.user = data.user;
+          if (String(state.user.rol).toLowerCase() === 'guardia') {
+            openGuardiaView();
+          } else {
+            openFuncionarioView();
+          }
+        } catch (err) {
+          errBox.textContent = 'Error de conexión: ' + (err.message || err);
+          errBox.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = 'Ingresar &rarr;';
+        }
+      }
+
+      // ==================== FUNCIONARIO ====================
+      function openFuncionarioView() {
+        const devId = getDeviceId();
+        document.getElementById('func-nombre').textContent = state.user.nombre || state.user.codigo_empleado;
+        document.getElementById('func-codigo').textContent = state.user.codigo_empleado;
+        document.getElementById('func-blocked-device').textContent = devId;
+        renderQrImage('device-qr-container', devId, 180);
+        showView('funcionario');
+        checkFuncionarioDevice();
+      }
+
+      async function checkFuncionarioDevice() {
+        const loading = document.getElementById('func-loading');
+        const blocked = document.getElementById('func-blocked');
+        const active = document.getElementById('func-active');
+        const devId = getDeviceId();
+
+        loading.classList.remove('hidden');
+        blocked.classList.add('hidden');
+        active.classList.add('hidden');
+
+        if (state.qrTimer) {
+          clearInterval(state.qrTimer);
+          state.qrTimer = null;
+        }
+
+        try {
+          const data = await apiGet({ action: 'getActiveDevice', id_funcionario: state.user.id });
+          loading.classList.add('hidden');
+
+          const dev = data.ok ? data.device : null;
+          if (!dev || String(dev.device_id) !== devId) {
+            state.activeDevice = null;
+            document.getElementById('func-blocked-device').textContent = devId;
+            renderQrImage('device-qr-container', devId, 180);
+            blocked.classList.remove('hidden');
+            return;
+          }
+
+          state.activeDevice = dev;
+          document.getElementById('func-device-label').textContent = dev.device_id;
+          active.classList.remove('hidden');
+          startDynamicQr();
+        } catch (err) {
+          loading.classList.add('hidden');
+          blocked.classList.remove('hidden');
+          showToast(err.message || 'Error verificando equipo.', 'error');
+        }
+      }
+
+      function startDynamicQr() {
+        let lastWin = -1;
+        function tick() {
+          const nowSec = Math.floor(Date.now() / 1000);
+          const win = Math.floor(nowSec / 30);
+          const remaining = 30 - (nowSec % 30);
+
+          document.getElementById('qr-countdown').textContent = remaining + 's';
+          document.getElementById('qr-progress').style.width = ((remaining / 30) * 100) + '%';
+
+          if (win !== lastWin) {
+            lastWin = win;
+            const payload = state.user.codigo_empleado + '|' + state.activeDevice.device_id + '|' + win;
+            renderQrImage('qr-container', payload, 210);
+          }
+        }
+        tick();
+        state.qrTimer = setInterval(tick, 1000);
+      }
+
+      // ==================== GUARDIA ====================
+      function canGuardRegister() {
+        return state.user && String(state.user.puede_registrar).toUpperCase() === 'TRUE';
+      }
+
+      function openGuardiaView() {
+        document.getElementById('guardia-nombre').textContent = state.user.nombre || state.user.codigo_empleado;
+        document.getElementById('guardia-codigo').textContent = state.user.codigo_empleado;
+
+        const tabs = document.getElementById('guardia-tabs');
+        tabs.classList.toggle('hidden', !canGuardRegister());
+
+        showView('guardia');
+        switchGuardiaTab('scan');
+      }
+
+      function switchGuardiaTab(tab) {
+        const allowReg = canGuardRegister();
+        const isScan = (tab === 'scan' || !allowReg);
+
+        document.getElementById('tab-scan').classList.toggle('hidden', !isScan);
+        document.getElementById('tab-device').classList.toggle('hidden', isScan);
+        document.getElementById('tab-btn-scan').classList.toggle('active', isScan);
+        document.getElementById('tab-btn-device').classList.toggle('active', !isScan);
+
+        if (isScan) {
+          stopRegCamera();
+          startAccessCamera();
+        } else {
+          stopAccessCamera();
+        }
+      }
+
+      function renderScanResult(ok, title, bodyHtml) {
+        const box = document.getElementById('scan-result');
+        box.className = 'scan-result-card ' + (ok ? 'scan-ok' : 'scan-fail');
+        box.innerHTML =
+          '<h3 style="font-size:18px;margin-bottom:6px;">' + (ok ? '✅ ' : '⛔ ') + title + '</h3>' +
+          '<p style="font-size:13px;line-height:1.5;">' + bodyHtml + '</p>';
+        box.classList.remove('hidden');
+      }
+
+      async function validateAccessQr(raw) {
+        const parts = String(raw || '').trim().split('|');
+        if (parts.length !== 3) {
+          renderScanResult(false, 'RECHAZADO', 'Formato de QR inválido.');
+          return;
+        }
+        const codigo = parts[0].trim().toUpperCase();
+        const deviceId = parts[1].trim();
+        const win = Number(parts[2].trim());
+
+        try {
+          const data = await apiPost({
+            action: 'validateAccess',
+            codigo: codigo,
+            device_id: deviceId,
+            win: win,
+            id_guardia: state.user.id,
+          });
+          if (!data.ok) {
+            renderScanResult(false, 'RECHAZADO', data.error || 'Acceso no autorizado.');
+            return;
+          }
+          renderScanResult(
+            true,
+            'APROBADO',
+            '<strong>' + data.funcionario.nombre + '</strong> (' + data.funcionario.codigo_empleado + ')<br/>Equipo: <span class="mono">' + data.device.device_id + '</span>'
+          );
+        } catch (err) {
+          renderScanResult(false, 'ERROR', err.message || 'No se pudo validar.');
+        }
+      }
+
+      // Cámara de escaneo de acceso
+      async function startAccessCamera() {
+        const status = document.getElementById('camera-status');
+        if (state.accessStream) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          status.textContent = 'Cámara no soportada en este dispositivo.';
+          return;
+        }
+        if (!('BarcodeDetector' in window)) {
+          status.textContent = 'Tu navegador no soporta escaneo QR nativo (usa Chrome/Edge en Android).';
+          return;
+        }
+        try {
+          status.textContent = 'Abriendo cámara...';
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          state.accessStream = stream;
+          const video = document.getElementById('camera-video');
+          video.srcObject = stream;
+          await video.play();
+          status.textContent = 'Apunta al QR dinámico...';
+
+          let busy = false;
+          state.accessLoop = setInterval(async () => {
+            if (busy || !state.accessStream) return;
+            busy = true;
+            try {
+              const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+              const codes = await detector.detect(video);
+              if (codes && codes.length > 0 && codes[0].rawValue) {
+                const rawVal = codes[0].rawValue;
+                stopAccessCamera();
+                await validateAccessQr(rawVal);
+                setTimeout(() => {
+                  if (state.user && String(state.user.rol).toLowerCase() === 'guardia' &&
+                      !document.getElementById('tab-scan').classList.contains('hidden')) {
+                    startAccessCamera();
+                  }
+                }, 1500);
+              }
+            } catch (e) {}
+            finally { busy = false; }
+          }, 450);
+        } catch (err) {
+          status.textContent = 'Permiso de cámara denegado o no disponible.';
+        }
+      }
+
+      function stopAccessCamera() {
+        if (state.accessLoop) { clearInterval(state.accessLoop); state.accessLoop = null; }
+        if (state.accessStream) {
+          state.accessStream.getTracks().forEach(t => t.stop());
+          state.accessStream = null;
+        }
+        const video = document.getElementById('camera-video');
+        if (video) video.srcObject = null;
+      }
+
+      // Cámara opcional para escanear el QR del Device ID (solo se abre al tocar el botón)
+      async function toggleRegCamera() {
+        const wrap = document.getElementById('reg-camera-wrap');
+        const btn = document.getElementById('btn-toggle-reg-cam');
+        const status = document.getElementById('reg-camera-status');
+
+        if (state.regStream) {
+          stopRegCamera();
+          return;
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Cámara no soportada en este dispositivo.', 'error');
+          return;
+        }
+        if (!('BarcodeDetector' in window)) {
+          showToast('Tu navegador no soporta escaneo QR nativo.', 'error');
+          return;
+        }
+
+        wrap.classList.remove('hidden');
+        btn.textContent = 'Cerrar cámara';
+        status.textContent = 'Abriendo cámara...';
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          state.regStream = stream;
+          const video = document.getElementById('reg-camera-video');
+          video.srcObject = stream;
+          await video.play();
+          status.textContent = 'Apunta al QR del Device ID...';
+
+          let busy = false;
+          state.regLoop = setInterval(async () => {
+            if (busy || !state.regStream) return;
+            busy = true;
+            try {
+              const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+              const codes = await detector.detect(video);
+              if (codes && codes.length > 0 && codes[0].rawValue) {
+                const scanned = String(codes[0].rawValue).trim();
+                document.getElementById('reg-device-id').value = scanned;
+                stopRegCamera();
+                showToast('Device ID escaneado: ' + scanned, 'success');
+              }
+            } catch (e) {}
+            finally { busy = false; }
+          }, 400);
+        } catch (err) {
+          stopRegCamera();
+          showToast('No se pudo abrir la cámara.', 'error');
+        }
+      }
+
+      function stopRegCamera() {
+        if (state.regLoop) { clearInterval(state.regLoop); state.regLoop = null; }
+        if (state.regStream) {
+          state.regStream.getTracks().forEach(t => t.stop());
+          state.regStream = null;
+        }
+        const video = document.getElementById('reg-camera-video');
+        if (video) video.srcObject = null;
+        const wrap = document.getElementById('reg-camera-wrap');
+        if (wrap) wrap.classList.add('hidden');
+        const btn = document.getElementById('btn-toggle-reg-cam');
+        if (btn) btn.textContent = 'Escanear QR';
+      }
+
+      // Buscar funcionario para registrar / cambiar equipo
+      async function searchFuncionario() {
+        const codigo = document.getElementById('reg-codigo').value.trim().toUpperCase();
+        const infoBox = document.getElementById('reg-func-info');
+        if (!codigo) {
+          showToast('Escribe el código del funcionario.', 'error');
+          return;
+        }
+
+        try {
+          const data = await apiGet({ action: 'searchFuncionario', codigo: codigo });
+          if (!data.ok) {
+            state.targetFunc = null;
+            state.targetCurrentDevice = null;
+            infoBox.classList.add('hidden');
+            showToast(data.error || 'Funcionario no encontrado.', 'error');
+            return;
+          }
+
+          state.targetFunc = data.funcionario;
+          state.targetCurrentDevice = data.device;
+          const dev = data.device;
+
+          infoBox.innerHTML =
+            '<div class="flex-between"><strong>' + data.funcionario.nombre + '</strong>' +
+            '<span class="badge ' + (dev ? 'badge-amber' : 'badge-sky') + '">' + (dev ? 'Con equipo' : 'Sin equipo') + '</span></div>' +
+            '<p class="subtitle">' + (dev ? ('Equipo actual: <span class="mono">' + dev.device_id + '</span>') : 'Primer registro de dispositivo.') + '</p>';
+          infoBox.classList.remove('hidden');
+        } catch (err) {
+          showToast(err.message || 'Error buscando funcionario.', 'error');
+        }
+      }
+
+      // Guardar equipo autorizado
+      async function saveDevice() {
+        if (!canGuardRegister()) {
+          showToast('No tienes permisos para registrar equipos.', 'error');
+          return;
+        }
+
+        const codigo = document.getElementById('reg-codigo').value.trim().toUpperCase();
+        const newDeviceId = document.getElementById('reg-device-id').value.trim();
+        const pin = document.getElementById('reg-pin').value.trim();
+
+        if (!codigo || !newDeviceId || !pin) {
+          showToast('Completa código, Device ID y tu PIN.', 'error');
+          return;
+        }
+
+        const btn = document.getElementById('btn-save-device');
+        btn.disabled = true;
+        btn.textContent = 'Guardando...';
+
+        try {
+          if (!state.targetFunc || String(state.targetFunc.codigo_empleado).toUpperCase() !== codigo) {
+            await searchFuncionario();
+          }
+          if (!state.targetFunc) return;
+
+          const data = await apiPost({
+            action: 'registerDevice',
+            id_funcionario: state.targetFunc.id,
+            new_device_id: newDeviceId,
+            id_guardia: state.user.id,
+            pin_guardia: pin,
+          });
+
+          if (!data.ok) {
+            showToast(data.error || 'No se pudo autorizar el equipo.', 'error');
+            return;
+          }
+
+          document.getElementById('reg-device-id').value = '';
+          document.getElementById('reg-pin').value = '';
+          showToast('Equipo autorizado y guardado correctamente.', 'success');
+          await searchFuncionario();
+        } catch (err) {
+          showToast(err.message || 'Error guardando dispositivo.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Autorizar y Guardar Equipo';
+        }
+      }
+
+      // ==================== INICIALIZACIÓN ====================
+      document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('login-device-id').textContent = getDeviceId();
+
+        document.getElementById('login-form').addEventListener('submit', handleLogin);
+        document.getElementById('btn-logout-func').addEventListener('click', () => {
+          state.user = null;
+          state.activeDevice = null;
+          showView('login');
+        });
+        document.getElementById('btn-func-refresh').addEventListener('click', checkFuncionarioDevice);
+
+        document.getElementById('btn-logout-guardia').addEventListener('click', () => {
+          state.user = null;
+          showView('login');
+        });
+        document.getElementById('tab-btn-scan').addEventListener('click', () => switchGuardiaTab('scan'));
+        document.getElementById('tab-btn-device').addEventListener('click', () => switchGuardiaTab('device'));
+        document.getElementById('btn-search-func').addEventListener('click', searchFuncionario);
+        document.getElementById('btn-toggle-reg-cam').addEventListener('click', toggleRegCamera);
+        document.getElementById('btn-save-device').addEventListener('click', saveDevice);
+      });
+    })();
+  </script>
+</body>
+</html>
