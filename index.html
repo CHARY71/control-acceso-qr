@@ -298,6 +298,10 @@
             <label for="login-codigo" class="label">Código de usuario</label>
             <input id="login-codigo" type="text" class="uppercase" autocomplete="off" placeholder="" required />
           </div>
+          <div>
+            <label for="login-pin" class="label">PIN de acceso</label>
+            <input id="login-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Ingresa tu PIN" required />
+          </div>
           <button id="btn-login" type="submit" class="btn-primary">Ingresar &rarr;</button>
         </form>
 
@@ -439,6 +443,33 @@
       </div>
     </section>
 
+    <!-- ==================== PANTALLA 1.5: CAMBIO OBLIGATORIO DE PIN ==================== -->
+    <section id="view-change-pin" class="stack hidden" style="margin: auto 0;">
+      <div class="card stack" style="border-color: var(--amber-border);">
+        <div class="stack-sm">
+          <span class="badge badge-amber"><span class="dot"></span> Primer ingreso</span>
+          <h2 style="margin-top: 4px;">Crea tu PIN definitivo</h2>
+          <p class="subtitle">Por seguridad, cambia tu PIN temporal antes de usar la aplicación.</p>
+        </div>
+
+        <div id="change-pin-error" class="alert alert-rose hidden"></div>
+
+        <form id="change-pin-form" class="stack">
+          <div>
+            <label for="cp-nuevo" class="label">Nuevo PIN (4 a 8 dígitos)</label>
+            <input id="cp-nuevo" type="password" inputmode="numeric" minlength="4" maxlength="8" placeholder="Ej: 4829" required />
+          </div>
+          <div>
+            <label for="cp-confirmar" class="label">Confirma tu nuevo PIN</label>
+            <input id="cp-confirmar" type="password" inputmode="numeric" minlength="4" maxlength="8" placeholder="Repite el nuevo PIN" required />
+          </div>
+          <button id="btn-change-pin" type="submit" class="btn-primary">Guardar PIN y continuar</button>
+        </form>
+
+        <button id="btn-cancel-change-pin" type="button" class="btn-secondary btn-sm">Volver al login</button>
+      </div>
+    </section>
+
   </main>
 
   <script>
@@ -450,6 +481,7 @@
 
       const state = {
         user: null,
+        currentPin: '',
         activeDevice: null,
         targetFunc: null,
         targetCurrentDevice: null,
@@ -523,7 +555,7 @@
 
       // ==================== NAVEGACIÓN ====================
       function showView(view) {
-        ['login', 'funcionario', 'guardia'].forEach(v => {
+        ['login', 'change-pin', 'funcionario', 'guardia'].forEach(v => {
           document.getElementById('view-' + v).classList.toggle('hidden', v !== view);
         });
         if (view !== 'funcionario' && state.qrTimer) {
@@ -543,20 +575,32 @@
         errBox.classList.add('hidden');
 
         const codigo = document.getElementById('login-codigo').value.trim().toUpperCase();
-        if (!codigo) return;
+        const pin = document.getElementById('login-pin').value.trim();
+        if (!codigo || !pin) return;
 
         const btn = document.getElementById('btn-login');
         btn.disabled = true;
         btn.textContent = 'Ingresando...';
 
         try {
-          const data = await apiGet({ action: 'login', codigo: codigo });
+          const data = await apiGet({ action: 'login', codigo: codigo, pin: pin });
           if (!data.ok) {
             errBox.textContent = data.error || 'No se pudo iniciar sesión.';
             errBox.classList.remove('hidden');
             return;
           }
           state.user = data.user;
+          state.currentPin = pin;
+          document.getElementById('login-pin').value = '';
+
+          if (data.user.pin_debe_cambiar) {
+            document.getElementById('change-pin-error').classList.add('hidden');
+            document.getElementById('cp-nuevo').value = '';
+            document.getElementById('cp-confirmar').value = '';
+            showView('change-pin');
+            return;
+          }
+
           if (String(state.user.rol).toLowerCase() === 'guardia') {
             openGuardiaView();
           } else {
@@ -568,6 +612,58 @@
         } finally {
           btn.disabled = false;
           btn.innerHTML = 'Ingresar &rarr;';
+        }
+      }
+
+      async function handleChangePin(ev) {
+        ev.preventDefault();
+        const errBox = document.getElementById('change-pin-error');
+        errBox.classList.add('hidden');
+
+        const nuevo = document.getElementById('cp-nuevo').value.trim();
+        const confirmar = document.getElementById('cp-confirmar').value.trim();
+
+        if (!/^\d{4,8}$/.test(nuevo)) {
+          errBox.textContent = 'El PIN debe tener entre 4 y 8 números.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        if (nuevo !== confirmar) {
+          errBox.textContent = 'Los PIN no coinciden.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+
+        const btn = document.getElementById('btn-change-pin');
+        btn.disabled = true;
+        btn.textContent = 'Guardando...';
+
+        try {
+          const data = await apiPost({
+            action: 'changePin',
+            id_usuario: state.user.id,
+            pin_actual: state.currentPin,
+            pin_nuevo: nuevo,
+          });
+          if (!data.ok) {
+            errBox.textContent = data.error || 'No se pudo cambiar el PIN.';
+            errBox.classList.remove('hidden');
+            return;
+          }
+          state.user.pin_debe_cambiar = false;
+          state.currentPin = nuevo;
+          showToast('PIN actualizado correctamente.', 'success');
+          if (String(state.user.rol).toLowerCase() === 'guardia') {
+            openGuardiaView();
+          } else {
+            openFuncionarioView();
+          }
+        } catch (err) {
+          errBox.textContent = err.message || 'Error guardando el PIN.';
+          errBox.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Guardar PIN y continuar';
         }
       }
 
@@ -945,6 +1041,12 @@
         document.getElementById('login-device-id').textContent = getDeviceId();
 
         document.getElementById('login-form').addEventListener('submit', handleLogin);
+        document.getElementById('change-pin-form').addEventListener('submit', handleChangePin);
+        document.getElementById('btn-cancel-change-pin').addEventListener('click', () => {
+          state.user = null;
+          state.currentPin = '';
+          showView('login');
+        });
         document.getElementById('btn-logout-func').addEventListener('click', () => {
           state.user = null;
           state.activeDevice = null;
