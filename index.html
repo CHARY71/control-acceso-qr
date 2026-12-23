@@ -4,7 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#020617" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ControlAccesoQR" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <title>ControlAccesoQR</title>
   <style>
     :root {
@@ -300,7 +305,7 @@
           </div>
           <div>
             <label for="login-pin" class="label">PIN de acceso</label>
-            <input id="login-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Ingresa tu PIN" required />
+            <input id="login-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="" required />
           </div>
           <button id="btn-login" type="submit" class="btn-primary">Ingresar &rarr;</button>
         </form>
@@ -424,7 +429,7 @@
           <div class="stack-sm">
             <label for="reg-device-id" class="label">Device ID</label>
             <div class="flex-row">
-              <input id="reg-device-id" type="text" class="mono" placeholder="" style="flex: 1;" />
+              <input id="reg-device-id" type="text" class="mono" placeholder="DEV-XXXX-XXXX" style="flex: 1;" />
               <button id="btn-toggle-reg-cam" type="button" class="btn-secondary btn-sm" style="height: 44px; white-space: nowrap;">Escanear QR</button>
             </div>
             <div id="reg-camera-wrap" class="hidden card-inner text-center stack-sm" style="margin-top: 4px;">
@@ -435,7 +440,7 @@
 
           <div>
             <label for="reg-pin" class="label">PIN de autorización</label>
-            <input id="reg-pin" type="password" inputmode="numeric" placeholder="" />
+            <input id="reg-pin" type="password" inputmode="numeric" placeholder="Ingresa tu PIN" />
           </div>
 
           <button id="btn-save-device" type="button" class="btn-primary">Autorizar y Guardar Equipo</button>
@@ -457,7 +462,7 @@
         <form id="change-pin-form" class="stack">
           <div>
             <label for="cp-nuevo" class="label">Nuevo PIN (4 a 8 dígitos)</label>
-            <input id="cp-nuevo" type="password" inputmode="numeric" minlength="4" maxlength="8" placeholder="Ej: 4829" required />
+            <input id="cp-nuevo" type="password" inputmode="numeric" minlength="4" maxlength="8" placeholder="" required />
           </div>
           <div>
             <label for="cp-confirmar" class="label">Confirma tu nuevo PIN</label>
@@ -810,7 +815,44 @@
         }
       }
 
-      // Cámara de escaneo de acceso bajo demanda (igual que en Registrar / Cambiar)
+      const qrCanvas = document.createElement('canvas');
+      const qrCtx = qrCanvas.getContext('2d', { willReadFrequently: true });
+
+      async function detectQrInVideo(video) {
+        if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
+
+        if ('BarcodeDetector' in window) {
+          try {
+            const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+            const codes = await detector.detect(video);
+            if (codes && codes.length > 0 && codes[0].rawValue) {
+              return String(codes[0].rawValue).trim();
+            }
+            return null;
+          } catch (e) {
+            // Si falla BarcodeDetector en algún navegador, cae a jsQR abajo
+          }
+        }
+
+        if (typeof window.jsQR === 'function' && qrCtx) {
+          const maxDim = 640;
+          const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+          const w = Math.floor(video.videoWidth * scale);
+          const h = Math.floor(video.videoHeight * scale);
+          if (w > 0 && h > 0) {
+            qrCanvas.width = w;
+            qrCanvas.height = h;
+            qrCtx.drawImage(video, 0, 0, w, h);
+            const imgData = qrCtx.getImageData(0, 0, w, h);
+            const code = window.jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
+            if (code && code.data) return String(code.data).trim();
+          }
+        }
+
+        return null;
+      }
+
+      // Cámara de escaneo de acceso bajo demanda (compatible con Android e iPhone Safari)
       async function toggleScanCamera() {
         const wrap = document.getElementById('camera-wrap');
         const btn = document.getElementById('btn-toggle-scan-cam');
@@ -825,8 +867,8 @@
           showToast('Cámara no soportada en este dispositivo.', 'error');
           return;
         }
-        if (!('BarcodeDetector' in window)) {
-          showToast('Tu navegador no soporta escaneo QR nativo (usa Chrome/Edge en Android).', 'error');
+        if (!('BarcodeDetector' in window) && typeof window.jsQR !== 'function') {
+          showToast('No se cargó el lector QR. Revisa tu conexión.', 'error');
           return;
         }
 
@@ -835,7 +877,7 @@
         status.textContent = 'Abriendo cámara...';
 
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
           state.accessStream = stream;
           const video = document.getElementById('camera-video');
           video.srcObject = stream;
@@ -847,16 +889,14 @@
             if (busy || !state.accessStream) return;
             busy = true;
             try {
-              const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-              const codes = await detector.detect(video);
-              if (codes && codes.length > 0 && codes[0].rawValue) {
-                const rawVal = codes[0].rawValue;
+              const rawVal = await detectQrInVideo(video);
+              if (rawVal) {
                 stopAccessCamera();
                 await validateAccessQr(rawVal);
               }
             } catch (e) {}
             finally { busy = false; }
-          }, 450);
+          }, 350);
         } catch (err) {
           stopAccessCamera();
           showToast('Permiso de cámara denegado o no disponible.', 'error');
@@ -892,8 +932,8 @@
           showToast('Cámara no soportada en este dispositivo.', 'error');
           return;
         }
-        if (!('BarcodeDetector' in window)) {
-          showToast('Tu navegador no soporta escaneo QR nativo.', 'error');
+        if (!('BarcodeDetector' in window) && typeof window.jsQR !== 'function') {
+          showToast('No se cargó el lector QR. Revisa tu conexión.', 'error');
           return;
         }
 
@@ -902,7 +942,7 @@
         status.textContent = 'Abriendo cámara...';
 
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
           state.regStream = stream;
           const video = document.getElementById('reg-camera-video');
           video.srcObject = stream;
@@ -914,17 +954,15 @@
             if (busy || !state.regStream) return;
             busy = true;
             try {
-              const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-              const codes = await detector.detect(video);
-              if (codes && codes.length > 0 && codes[0].rawValue) {
-                const scanned = String(codes[0].rawValue).trim();
+              const scanned = await detectQrInVideo(video);
+              if (scanned) {
                 document.getElementById('reg-device-id').value = scanned;
                 stopRegCamera();
                 showToast('Device ID escaneado: ' + scanned, 'success');
               }
             } catch (e) {}
             finally { busy = false; }
-          }, 400);
+          }, 350);
         } catch (err) {
           stopRegCamera();
           showToast('No se pudo abrir la cámara.', 'error');
