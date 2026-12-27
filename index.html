@@ -529,7 +529,6 @@
         toastTimer = setTimeout(() => el.classList.add('hidden'), 4000);
       }
 
-      // ==================== LLAMADAS A GOOGLE SHEETS (GAS) ====================
       async function apiGet(params) {
         const qs = new URLSearchParams(params).toString();
         const res = await fetch(API_URL + '?' + qs);
@@ -547,7 +546,6 @@
         return await res.json();
       }
 
-      // ==================== GENERACIÓN DE QR ====================
       function renderQrImage(containerId, text, size) {
         const box = document.getElementById(containerId);
         if (!box) return;
@@ -558,7 +556,7 @@
         box.innerHTML = '<img src="' + url + '" alt="Código QR" width="' + s + '" height="' + s + '" style="border-radius:10px;background:#fff;padding:6px;" />';
       }
 
-      // ==================== NAVEGACIÓN ====================
+      
       function showView(view) {
         ['login', 'change-pin', 'funcionario', 'guardia'].forEach(v => {
           document.getElementById('view-' + v).classList.toggle('hidden', v !== view);
@@ -573,7 +571,7 @@
         }
       }
 
-      // ==================== LOGIN ====================
+
       async function handleLogin(ev) {
         ev.preventDefault();
         const errBox = document.getElementById('login-error-box');
@@ -672,7 +670,7 @@
         }
       }
 
-      // ==================== FUNCIONARIO ====================
+
       function openFuncionarioView() {
         const devId = getDeviceId();
         document.getElementById('func-nombre').textContent = state.user.nombre || state.user.codigo_empleado;
@@ -742,7 +740,7 @@
         state.qrTimer = setInterval(tick, 1000);
       }
 
-      // ==================== GUARDIA ====================
+
       function canGuardRegister() {
         return state.user && String(state.user.puede_registrar).toUpperCase() === 'TRUE';
       }
@@ -830,7 +828,7 @@
             }
             return null;
           } catch (e) {
-            // Si falla BarcodeDetector en algún navegador, cae a jsQR abajo
+          
           }
         }
 
@@ -852,7 +850,7 @@
         return null;
       }
 
-      // Cámara de escaneo de acceso bajo demanda (compatible con Android e iPhone Safari)
+
       async function toggleScanCamera() {
         const wrap = document.getElementById('camera-wrap');
         const btn = document.getElementById('btn-toggle-scan-cam');
@@ -917,7 +915,7 @@
         if (btn) btn.textContent = 'Escanear QR';
       }
 
-      // Cámara opcional para escanear el QR del Device ID (solo se abre al tocar el botón)
+
       async function toggleRegCamera() {
         const wrap = document.getElementById('reg-camera-wrap');
         const btn = document.getElementById('btn-toggle-reg-cam');
@@ -983,7 +981,7 @@
         if (btn) btn.textContent = 'Escanear QR';
       }
 
-      // Buscar funcionario para registrar / cambiar equipo
+     
       async function searchFuncionario() {
         const codigo = document.getElementById('reg-codigo').value.trim().toUpperCase();
         const infoBox = document.getElementById('reg-func-info');
@@ -1016,7 +1014,7 @@
         }
       }
 
-      // Guardar equipo autorizado
+      
       async function saveDevice() {
         if (!canGuardRegister()) {
           showToast('No tienes permisos para registrar equipos.', 'error');
@@ -1067,14 +1065,14 @@
         }
       }
 
-      // ==================== SERVICE WORKER (PWA / APK) ====================
+      
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('./sw.js').catch(() => {});
         });
       }
 
-      // ==================== INICIALIZACIÓN ====================
+     
       document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('login-device-id').textContent = getDeviceId();
 
