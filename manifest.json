@@ -1,7 +1,7 @@
 {
   "name": "ControlAccesoQR",
-  "short_name": "ControlAcceso",
-  "description": "Control de acceso dinámico mediante QR vinculado al dispositivo.",
+  "short_name": "Control Acceso",
+  "description": "Control de acceso HITES S.A.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
