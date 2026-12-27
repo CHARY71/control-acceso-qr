@@ -26,7 +26,6 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Nunca cachear llamadas a Google Apps Script ni generación dinámica de QR
   if (url.hostname.includes('script.google.com') || url.hostname.includes('qrserver.com')) {
     return;
   }
