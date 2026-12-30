@@ -39,7 +39,13 @@
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
-      background-color: var(--bg);
+      background-color: #161b26;
+      background-image:
+        radial-gradient(circle at 50% 22%, rgba(30, 41, 59, 0.25) 0%, rgba(15, 20, 30, 0.92) 72%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='128' viewBox='0 0 220 128'%3E%3Cg transform='translate(110 64) rotate(-24)'%3E%3Ctext x='0' y='8' text-anchor='middle' fill='%2305070c' fill-opacity='0.62' font-family='-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Arial,sans-serif' font-size='26' font-weight='800' letter-spacing='-0.6'%3Ehites%3C/text%3E%3C/g%3E%3C/svg%3E");
+      background-repeat: no-repeat, repeat;
+      background-size: 100% 100%, 220px 128px;
+      background-attachment: fixed;
       color: var(--text);
       min-height: 100vh;
       display: flex;
@@ -82,11 +88,12 @@
     }
 
     .card {
-      background: var(--card);
+      background: rgba(15, 23, 42, 0.96);
       border: 1px solid var(--border);
       border-radius: 24px;
       padding: 22px;
-      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(6px);
     }
 
     .card-inner {
@@ -483,6 +490,8 @@
 
       const API_URL = 'https://script.google.com/macros/s/AKfycbzcU4v6WBFOXPu2cT_6XS_UY9NzdX0cX2N4jg0FTbG1cWhwVCyhv4K6Rc3qgOqaBND8kQ/exec';
       const STORAGE_KEY_DEVICE = 'caqr_device_id';
+      const STORAGE_KEY_SESSION = 'caqr_session';
+      const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 
       const state = {
         user: null,
@@ -505,6 +514,39 @@
       function safeSet(key, val) {
         memoryStore[key] = String(val);
         try { window.localStorage.setItem(key, String(val)); } catch (e) {}
+      }
+      function safeRemove(key) {
+        delete memoryStore[key];
+        try { window.localStorage.removeItem(key); } catch (e) {}
+      }
+
+      function saveSession(user) {
+        if (!user) return;
+        safeSet(STORAGE_KEY_SESSION, JSON.stringify({
+          user: user,
+          expiresAt: Date.now() + SESSION_TTL_MS,
+        }));
+      }
+
+      function loadSession() {
+        const raw = safeGet(STORAGE_KEY_SESSION);
+        if (!raw) return null;
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed || !parsed.user || !parsed.expiresAt) return null;
+          if (Date.now() >= Number(parsed.expiresAt)) {
+            clearSession();
+            return null;
+          }
+          return parsed;
+        } catch (e) {
+          clearSession();
+          return null;
+        }
+      }
+
+      function clearSession() {
+        safeRemove(STORAGE_KEY_SESSION);
       }
 
       function getDeviceId() {
@@ -529,6 +571,7 @@
         toastTimer = setTimeout(() => el.classList.add('hidden'), 4000);
       }
 
+      // ==================== LLAMADAS A GOOGLE SHEETS (GAS) ====================
       async function apiGet(params) {
         const qs = new URLSearchParams(params).toString();
         const res = await fetch(API_URL + '?' + qs);
@@ -546,6 +589,7 @@
         return await res.json();
       }
 
+      // ==================== GENERACIÓN DE QR ====================
       function renderQrImage(containerId, text, size) {
         const box = document.getElementById(containerId);
         if (!box) return;
@@ -556,7 +600,7 @@
         box.innerHTML = '<img src="' + url + '" alt="Código QR" width="' + s + '" height="' + s + '" style="border-radius:10px;background:#fff;padding:6px;" />';
       }
 
-      
+      // ==================== NAVEGACIÓN ====================
       function showView(view) {
         ['login', 'change-pin', 'funcionario', 'guardia'].forEach(v => {
           document.getElementById('view-' + v).classList.toggle('hidden', v !== view);
@@ -571,7 +615,7 @@
         }
       }
 
-
+      // ==================== LOGIN ====================
       async function handleLogin(ev) {
         ev.preventDefault();
         const errBox = document.getElementById('login-error-box');
@@ -594,6 +638,7 @@
           }
           state.user = data.user;
           state.currentPin = pin;
+          saveSession(data.user);
           document.getElementById('login-pin').value = '';
 
           if (data.user.pin_debe_cambiar) {
@@ -655,6 +700,7 @@
           }
           state.user.pin_debe_cambiar = false;
           state.currentPin = nuevo;
+          saveSession(state.user);
           showToast('PIN actualizado correctamente.', 'success');
           if (String(state.user.rol).toLowerCase() === 'guardia') {
             openGuardiaView();
@@ -670,7 +716,7 @@
         }
       }
 
-
+      // ==================== FUNCIONARIO ====================
       function openFuncionarioView() {
         const devId = getDeviceId();
         document.getElementById('func-nombre').textContent = state.user.nombre || state.user.codigo_empleado;
@@ -740,7 +786,7 @@
         state.qrTimer = setInterval(tick, 1000);
       }
 
-
+      // ==================== GUARDIA ====================
       function canGuardRegister() {
         return state.user && String(state.user.puede_registrar).toUpperCase() === 'TRUE';
       }
@@ -828,7 +874,7 @@
             }
             return null;
           } catch (e) {
-          
+            // Si falla BarcodeDetector en algún navegador, cae a jsQR abajo
           }
         }
 
@@ -850,7 +896,7 @@
         return null;
       }
 
-
+      // Cámara de escaneo de acceso bajo demanda (compatible con Android e iPhone Safari)
       async function toggleScanCamera() {
         const wrap = document.getElementById('camera-wrap');
         const btn = document.getElementById('btn-toggle-scan-cam');
@@ -915,7 +961,7 @@
         if (btn) btn.textContent = 'Escanear QR';
       }
 
-
+      // Cámara opcional para escanear el QR del Device ID (solo se abre al tocar el botón)
       async function toggleRegCamera() {
         const wrap = document.getElementById('reg-camera-wrap');
         const btn = document.getElementById('btn-toggle-reg-cam');
@@ -981,7 +1027,7 @@
         if (btn) btn.textContent = 'Escanear QR';
       }
 
-     
+      // Buscar funcionario para registrar / cambiar equipo
       async function searchFuncionario() {
         const codigo = document.getElementById('reg-codigo').value.trim().toUpperCase();
         const infoBox = document.getElementById('reg-func-info');
@@ -1014,7 +1060,7 @@
         }
       }
 
-      
+      // Guardar equipo autorizado
       async function saveDevice() {
         if (!canGuardRegister()) {
           showToast('No tienes permisos para registrar equipos.', 'error');
@@ -1065,25 +1111,27 @@
         }
       }
 
-      
+      // ==================== SERVICE WORKER (PWA / APK) ====================
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('./sw.js').catch(() => {});
         });
       }
 
-     
+      // ==================== INICIALIZACIÓN ====================
       document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('login-device-id').textContent = getDeviceId();
 
         document.getElementById('login-form').addEventListener('submit', handleLogin);
         document.getElementById('change-pin-form').addEventListener('submit', handleChangePin);
         document.getElementById('btn-cancel-change-pin').addEventListener('click', () => {
+          clearSession();
           state.user = null;
           state.currentPin = '';
           showView('login');
         });
         document.getElementById('btn-logout-func').addEventListener('click', () => {
+          clearSession();
           state.user = null;
           state.activeDevice = null;
           showView('login');
@@ -1091,6 +1139,7 @@
         document.getElementById('btn-func-refresh').addEventListener('click', checkFuncionarioDevice);
 
         document.getElementById('btn-logout-guardia').addEventListener('click', () => {
+          clearSession();
           state.user = null;
           showView('login');
         });
@@ -1100,6 +1149,18 @@
         document.getElementById('btn-search-func').addEventListener('click', searchFuncionario);
         document.getElementById('btn-toggle-reg-cam').addEventListener('click', toggleRegCamera);
         document.getElementById('btn-save-device').addEventListener('click', saveDevice);
+
+        const savedSession = loadSession();
+        if (savedSession) {
+          state.user = savedSession.user;
+          if (state.user.pin_debe_cambiar) {
+            showView('change-pin');
+          } else if (String(state.user.rol).toLowerCase() === 'guardia') {
+            openGuardiaView();
+          } else {
+            openFuncionarioView();
+          }
+        }
       });
     })();
   </script>
