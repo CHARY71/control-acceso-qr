@@ -1,4 +1,4 @@
-const CACHE_NAME = 'control-acceso-qr-v6';
+const CACHE_NAME = 'control-acceso-qr-v7';
 const ASSETS = [
   './',
   './index.html',
