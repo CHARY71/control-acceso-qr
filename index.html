@@ -491,7 +491,6 @@
       const API_URL = 'https://script.google.com/macros/s/AKfycbzcU4v6WBFOXPu2cT_6XS_UY9NzdX0cX2N4jg0FTbG1cWhwVCyhv4K6Rc3qgOqaBND8kQ/exec';
       const STORAGE_KEY_DEVICE = 'caqr_device_id';
       const STORAGE_KEY_SESSION = 'caqr_session';
-      const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 
       const state = {
         user: null,
@@ -524,7 +523,6 @@
         if (!user) return;
         safeSet(STORAGE_KEY_SESSION, JSON.stringify({
           user: user,
-          expiresAt: Date.now() + SESSION_TTL_MS,
         }));
       }
 
@@ -533,11 +531,7 @@
         if (!raw) return null;
         try {
           const parsed = JSON.parse(raw);
-          if (!parsed || !parsed.user || !parsed.expiresAt) return null;
-          if (Date.now() >= Number(parsed.expiresAt)) {
-            clearSession();
-            return null;
-          }
+          if (!parsed || !parsed.user) return null;
           return parsed;
         } catch (e) {
           clearSession();
